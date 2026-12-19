@@ -1,0 +1,144 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Cricket Price Calculator</title>
+<meta name="claude:search" content="A phone-friendly price calculator for Cricket Wireless sales: new accounts, added lines and upgrades. Pick a plan, lines, phones, Protect and Upgrade Plus, and sales tax by state, county and city to see the amount due today, the monthly Auto Pay bill and upgrade savings.">
+<meta name="theme-color" content="#1f1f1f">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Cricket Calc">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<style>
+:root{--bg:#f7f7f5;--surface:#fff;--neutral:#efefec;--text:#1a1a1a;--muted:#666;--border:rgba(0,0,0,.14);--abg:#e6f1fb;--acc:#185fa5;--danger:#a32d2d;--pri:#191919;--onpri:#fff}
+@media(prefers-color-scheme:dark){:root{--bg:#141414;--surface:#1f1f1f;--neutral:#2a2a2a;--text:#eee;--muted:#aaa;--border:rgba(255,255,255,.16);--abg:#0c447c;--acc:#b5d4f4;--danger:#f09595;--pri:#efefef;--onpri:#191919}}
+*{box-sizing:border-box}
+body{margin:0;font-family:-apple-system,system-ui,"Segoe UI",Roboto,sans-serif;background:var(--bg);color:var(--text);padding:16px;padding-top:max(16px,env(safe-area-inset-top));padding-bottom:max(24px,env(safe-area-inset-bottom));max-width:640px;margin:0 auto}
+h1{font-size:20px;font-weight:600;margin:0 0 14px}
+input,select,button{font:inherit;font-size:16px;padding:7px 9px;border:1px solid var(--border);border-radius:8px;background:var(--surface);color:var(--text)}
+input[type=checkbox]{width:20px;height:20px;padding:0;vertical-align:middle}
+input[type=number]{width:80px}
+select{max-width:100%}
+.row{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:0 0 12px}
+.lbl{font-size:14px;color:var(--muted);min-width:120px}
+.sm{font-size:14px;color:var(--muted)}
+.seg button.on{background:var(--pri);color:var(--onpri);border-color:var(--pri)}
+.card{background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:12px 14px;margin:0 0 10px}
+.dev input[type=number]{width:95px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px;margin:12px 0}
+.m{background:var(--neutral);border-radius:8px;padding:12px}
+.m .v{font-size:22px;font-weight:600}
+.ln{display:flex;justify-content:space-between;gap:8px;font-size:15px;padding:3px 0}
+.bdg{font-size:12px;padding:2px 8px;border-radius:8px;background:var(--abg);color:var(--acc)}
+#err{color:var(--danger);font-size:14px}
+</style>
+</head>
+<body>
+<h1>Cricket price calculator</h1>
+<div class="row seg" id="mode"><button data-m="new" class="on">New account</button><button data-m="add">Add lines</button><button data-m="upg">Upgrade</button></div>
+<div class="row"><span class="lbl">Plan</span><select id="plan"></select><select id="ch"><option value="store">In store</option><option value="online">Online</option></select></div>
+<div class="row"><span class="lbl">Plan totals (1–5 lines, w/ Auto Pay)</span><span id="tiers"></span></div>
+<div class="row" id="exRow"><span class="lbl">Existing lines</span><input type="number" id="ex" min="1" max="9" value="1"></div>
+<div class="row"><span class="lbl" id="nwLbl">New lines</span><input type="number" id="nw" min="0" max="9" value="2"></div>
+<div class="row"><span class="lbl">Fees</span><span class="sm">Activation</span><input type="number" id="actFee" value="25"><span class="sm">Upgrade</span><input type="number" id="upgFee" value="25"></div>
+<div class="row"><span class="lbl">Protect pricing</span><span class="sm">$</span><input type="number" id="p8" value="8"><span class="sm">Tier 5 $</span><input type="number" id="p12" value="12"><span class="sm">Tier 5 at retail ≥ $</span><input type="number" id="pCut" value="599.99" step="0.01" style="width:100px"></div>
+<div class="row"><span class="lbl">Upgrade Plus $/mo</span><input type="number" id="upM" value="5"></div>
+<div class="row"><span class="lbl">Accessories total $</span><input type="number" id="acc" value="0" step="0.01" style="width:100px"><span class="sm">(always taxed)</span></div>
+<div class="card">
+<div class="row"><span class="lbl">State</span><select id="st"></select></div>
+<div class="row" id="cRow"><span class="lbl">County</span><select id="co"></select></div>
+<div class="row" id="ciRow"><span class="lbl">City / area</span><select id="ci"></select></div>
+<div class="row" id="locRow"><span class="lbl">Local tax</span><select id="loc"><option value="avg">State average local</option><option value="none">State only (no local)</option><option value="custom">Custom local %</option></select></div>
+<div class="row" id="custRow"><span class="lbl" id="custLbl">Custom rate %</span><input type="number" id="cust" step="0.01" value="0"></div>
+<div class="row" style="margin:0"><span class="lbl">Tax rate used</span><b id="rate">—</b><span class="sm" id="rateNote"></span></div>
+</div>
+<div id="devs"></div>
+<div class="grid">
+<div class="m"><div class="sm">Due today</div><div class="v" id="today">$0</div></div>
+<div class="m"><div class="sm">Monthly (Auto Pay)</div><div class="v" id="mo">$0</div></div>
+<div class="m"><div class="sm">Upgrade savings</div><div class="v" id="sav">$0</div></div>
+</div>
+<div class="card" id="brk"></div>
+<p id="err"></p>
+<script>
+const P={"Supreme Unlimited":[55,90,110,130,160],"Smart Unlimited":[45,75,95,110,130],"Select Unlimited":[35,65,90,100,120],"Sensible 10GB":[30,60,90,120,150]};
+const T={Alabama:[4,5.46],Alaska:[0,1.82],Arizona:[5.6,2.94],Arkansas:[6.5,2.98],California:[7.25,1.78],Colorado:[2.9,4.99],Connecticut:[6.35,0],Delaware:[0,0],"District of Columbia":[6,0],Florida:[6,0.98],Georgia:[4,3.56],Hawaii:[4,0.5],Idaho:[6,0.03],Illinois:[6.25,2.73],Indiana:[7,0],Iowa:[6,0.94],Kansas:[6.5,2.21],Kentucky:[6,0],Louisiana:[5,5.13],Maine:[5.5,0],Maryland:[6,0],Massachusetts:[6.25,0],Michigan:[6,0],Minnesota:[6.875,1.26],Mississippi:[7,0.06],Missouri:[4.225,4.22],Montana:[0,0],Nebraska:[5.5,1.48],Nevada:[6.85,1.39],"New Hampshire":[0,0],"New Jersey":[6.625,0],"New Mexico":[4.875,2.8],"New York":[4,4.54],"North Carolina":[4.75,2.35],"North Dakota":[5,2.09],Ohio:[5.75,1.54],Oklahoma:[4.5,4.56],Oregon:[0,0],Pennsylvania:[6,0.34],"Rhode Island":[7,0],"South Carolina":[6,1.49],"South Dakota":[4.2,1.91],Tennessee:[7,2.61],Texas:[6.25,1.95],Utah:[6.1,1.32],Vermont:[6,0.43],Virginia:[5.3,0.47],Washington:[6.5,3.07],"West Virginia":[6,0.6],Wisconsin:[5,0.72],Wyoming:[4,1.39]};
+const ILC="Adams 6.5|Alexander 6.25|Bond 7.25|Boone 7.75|Brown 7.5|Bureau 7.25|Calhoun 8|Carroll 6.5|Cass 8.25|Champaign 7.5|Christian 7.25|Clark 7.25|Clay 6.75|Clinton 6.25|Coles 7.25|Cook 9.25|Crawford 6.25|Cumberland 7.25|De Witt 6.25|DeKalb 6.25|Douglas 7.25|DuPage 7.25|Edgar 8.25|Edwards 7.25|Effingham 6.5|Fayette 7.25|Ford 6.25|Franklin 7.25|Fulton 7.75|Gallatin 7.25|Greene 7.25|Grundy 6.25|Hamilton 8.25|Hancock 6.25|Hardin 8.25|Henderson 7.25|Henry 7.75|Iroquois 6.5|Jackson 7.25|Jasper 7.25|Jefferson 6.75|Jersey 8|Jo Daviess 7.25|Johnson 7.75|Kane 7.25|Kankakee 6.25|Kendall 7.25|Knox 7.75|Lake 7.25|LaSalle 6.5|Lawrence 7.25|Lee 7.75|Livingston 7.25|Logan 8.25|Macon 7.75|Macoupin 7.25|Madison 6.85|Marion 7.5|Marshall 6.25|Mason 7.25|Massac 6.25|McDonough 8|McHenry 7.5|McLean 7.25|Menard 8.25|Mercer 7.25|Monroe 7.5|Montgomery 7.25|Morgan 7.25|Moultrie 6.75|Ogle 6.25|Peoria 7.25|Perry 7.75|Piatt 7.25|Pike 7.75|Pope 6.25|Pulaski 6.25|Putnam 6.25|Randolph 7.25|Richland 7.75|Rock Island 7.25|Saline 8|Sangamon 7.75|Schuyler 8.25|Scott 7.25|Shelby 7.25|St. Clair 7.35|Stark 7.5|Stephenson 6.75|Tazewell 6.75|Union 8.5|Vermilion 6.5|Wabash 7.25|Warren 8|Washington 6.25|Wayne 7|White 7.25|Whiteside 7.75|Will 7.25|Williamson 7.25|Winnebago 7.75|Woodford 8.25";
+const ILX={Cook:"Arlington Heights 10.25|Bartlett 11|Berwyn 11|Buffalo Grove 10.25|Calumet City 11.25|Chicago 10.5|Chicago Heights 10.25|Cicero 11|Des Plaines 10.25|Elgin 10.75|Elmhurst 10.75|Evanston 10.5|Glenview 10|Hanover Park 10.25|Homewood 10.25|Lansing 9.75|Morton Grove 10.5|Mount Prospect 10.25|Niles 10.5|Oak Lawn 10.5|Oak Park 10.25|Orland Park 10.5|Palatine 10.25|Park Ridge 10.25|Schaumburg 10.25|Skokie 10.5|Streamwood 10.25|Tinley Park 10.25|Wheeling 10.25",DuPage:"Addison 9|Bartlett 9|Carol Stream 8.25|Chicago 8.5|Downers Grove 8.75|Elmhurst 8.75|Hanover Park 8.25|Lombard 8.25|Naperville 8|Schaumburg 8.25|St. Charles 8.75|Wheaton 8.5",Kane:"Aurora 8.5|Carpentersville 9.25|Elgin 8.75|Huntley 8.25|St. Charles 8.75",Will:"Bolingbrook 8.75|Joliet 9|Lockport 9.25|Minooka 8.25|Mokena 8.25|Naperville 8|New Lenox 9.75|Orland Park 8.5|Oswego 8.5|Plainfield 8.75|Romeoville 8.75|Shorewood 9.25|Tinley Park 8.25",Kendall:"Joliet 9|Minooka 8.25|Oswego 8.5|Plainfield 8.75",Lake:"Libertyville 8.75|Mundelein 8.5|North Chicago 8.25|Palatine 8.25|Round Lake Beach 8.25|Waukegan 8.75|Wheeling 8.25",McHenry:"Crystal Lake 8.75|Huntley 8.5|Lake in the Hills 8.5|McHenry 8.25|Woodstock 8.75",McLean:"Bloomington 9.75|Normal 9.75",DeKalb:"DeKalb 8",Macon:"Decatur 9.25",Vermilion:"Danville 9.25",Champaign:"Champaign 9.25|Rantoul 9|Urbana 9",Jackson:"Carbondale 9.75",Knox:"Galesburg 9",Effingham:"Effingham 7.5",Madison:"Collinsville 8.35|Edwardsville 7.6|Granite City 8.35","St. Clair":"Collinsville 8.85|O'Fallon 8.35",Stephenson:"Freeport 9",Winnebago:"Loves Park 8.75|Machesney Park 8.75|Rockford 8.75",Ogle:"Rockford 7.25",Boone:"Loves Park 8.75",Sangamon:"Springfield 10.25",Peoria:"Pekin 9|Peoria 9",Tazewell:"Morton 7.5|Pekin 8.5","Rock Island":"Moline 8.5|Rock Island 8.5",Adams:"Quincy 8",Kankakee:"Kankakee 8.25",Johnson:"Marion 10",Williamson:"Marion 9.5",Jefferson:"Mount Vernon 9.5",LaSalle:"LaSalle 7.5|Ottawa 7.5|Peru 7.5|Streator 7.5",Livingston:"Pontiac 8.25|Streator 8.25",Whiteside:"Sterling 8.75",McDonough:"Macomb 9",Morgan:"Jacksonville 8",Logan:"Lincoln 8.75",Grundy:"Minooka 7.25|Morris 6.25",Henry:"Kewanee 8.75",Montgomery:"Litchfield 8.25",Coles:"Mattoon 7.75",Bureau:"Princeton 8"};
+const WIC="Adams|Ashland|Barron|Bayfield|Brown|Buffalo|Burnett|Calumet|Chippewa|Clark|Columbia|Crawford|Dane|Dodge|Door|Douglas|Dunn|Eau Claire|Florence|Fond du Lac|Forest|Grant|Green|Green Lake|Iowa|Iron|Jackson|Jefferson|Juneau|Kenosha|Kewaunee|La Crosse|Lafayette|Langlade|Lincoln|Manitowoc|Marathon|Marinette|Marquette|Menominee|Milwaukee|Monroe|Oconto|Oneida|Outagamie|Ozaukee|Pepin|Pierce|Polk|Portage|Price|Racine|Richland|Rock|Rusk|Sauk|Sawyer|Shawano|Sheboygan|St. Croix|Taylor|Trempealeau|Vernon|Vilas|Walworth|Washburn|Washington|Waukesha|Waupaca|Waushara|Winnebago|Wood".split("|");
+const pr=s=>s.split("|").map(x=>{const i=x.lastIndexOf(" ");return [x.slice(0,i),+x.slice(i+1)]});const IL=Object.fromEntries(pr(ILC));
+const wiCo=c=>c==="Milwaukee"?0.9:(c==="Waukesha"||c==="Winnebago")?0:0.5;
+let mode="new",devs=[];const $=i=>document.getElementById(i);
+const f=n=>"$"+(Math.round(n*100)/100).toLocaleString(undefined,{minimumFractionDigits:2,maximumFractionDigits:2});const r3=n=>Math.round(n*1000)/1000;
+const SAVE=["ch","actFee","upgFee","p8","p12","pCut","upM","st","co","ci","loc","cust"];
+function load(){try{return JSON.parse(localStorage.getItem("cricketCalc")||"{}")}catch(e){return {}}}
+function save(){try{const o={};SAVE.forEach(k=>o[k]=$(k).type==="checkbox"?$(k).checked:$(k).value);o.P=P;localStorage.setItem("cricketCalc",JSON.stringify(o))}catch(e){}}
+const plan=$("plan");Object.keys(P).forEach(k=>plan.add(new Option(k,k)));$("st").add(new Option("Choose state",""));Object.keys(T).forEach(k=>$("st").add(new Option(k,k)));
+const show=(id,v)=>$(id).style.display=v?"flex":"none";
+const isT5=d=>d.price>=(+$("pCut").value||0);
+function protAmt(d){if(!d.prot)return 0;return isT5(d)?(+$("p12").value||0):(+$("p8").value||0)}
+function fillCounty(){const s=$("st").value,co=$("co");co.innerHTML="";co.add(new Option("Choose county",""));
+if(s==="Illinois")Object.keys(IL).forEach(c=>co.add(new Option(c+" County",c)));if(s==="Wisconsin")WIC.forEach(c=>co.add(new Option(c+" County",c)));fillCity()}
+function fillCity(){const s=$("st").value,c=$("co").value,ci=$("ci");ci.innerHTML="";
+if(s==="Illinois"){ci.add(new Option("Unincorporated county","u"));if(c&&ILX[c])pr(ILX[c]).forEach(([n,r])=>ci.add(new Option(n+" ("+r+"%)",String(r))));ci.add(new Option("Other city: enter rate","custom"))}
+if(s==="Wisconsin"){ci.add(new Option("Anywhere in county","u"));if(c==="Milwaukee")ci.add(new Option("City of Milwaukee (+2% city tax)","mke"));ci.add(new Option("Enter rate","custom"))}layout();calc()}
+function layout(){const s=$("st").value,d=s==="Illinois"||s==="Wisconsin";show("cRow",d);show("ciRow",d);show("locRow",s&&!d);
+const cu=d?$("ci").value==="custom":$("loc").value==="custom";show("custRow",cu);$("custLbl").textContent=d?"Total rate %":"Local add-on %"}
+function taxRate(){const s=$("st").value;if(!s)return null;const [b,a]=T[s];
+if(s==="Illinois"){const c=$("co").value,v=$("ci").value;if(v==="custom")return {r:+$("cust").value||0,n:"entered rate"};if(!c)return {r:b,n:"state only, pick a county",need:1};if(v==="u")return {r:IL[c],n:c+" County, unincorporated"};return {r:+v,n:$("ci").selectedOptions[0].text.replace(/ \(.*/,"")+", "+c+" County"}}
+if(s==="Wisconsin"){const c=$("co").value,v=$("ci").value;if(v==="custom")return {r:+$("cust").value||0,n:"entered rate"};if(!c)return {r:b,n:"state only, pick a county",need:1};const cr=wiCo(c),ct=v==="mke"?2:0;return {r:b+cr+ct,n:`state 5% + county ${cr}%`+(ct?" + city 2%":"")}}
+const l=$("loc").value,loc=l==="avg"?a:l==="none"?0:(+$("cust").value||0);return {r:b+loc,n:`state ${b}% + local ${r3(loc)}%`}}
+function drawTiers(){const t=$("tiers");t.innerHTML="";P[plan.value].forEach((v,i)=>{const x=document.createElement("input");x.type="number";x.value=v;x.style.width="64px";x.setAttribute("aria-label",(i+1)+" lines total");x.oninput=()=>{P[plan.value][i]=+x.value||0;calc()};t.appendChild(x)})}
+function total(n){if(n<=0)return 0;const t=P[plan.value];if(n<=5)return t[n-1];return t[4]+(n-5)*(t[0]+5)}
+function syncDevs(){const n=Math.max(0,Math.min(9,+$("nw").value||0));while(devs.length<n)devs.push({price:199.99,byop:false,promo:0,ud:true,udAmt:50,upp:false,prot:false,upj:false});devs.length=n;
+const c=$("devs");c.innerHTML="";devs.forEach((d,i)=>{const e=document.createElement("div");e.className="card dev";const u=mode==="upg";
+e.innerHTML=`<div style="font-weight:600;font-size:15px;margin-bottom:8px">${u?"Upgrade":"Line"} ${i+1}</div>
+<div class="row" style="margin:0 0 8px">${u?"":`<label class="sm"><input type="checkbox" data-k="byop" ${d.byop?"checked":""}> Bring own phone</label>`}
+<span class="sm">Retail $</span><input type="number" step="0.01" data-k="price" value="${d.price}">
+<span class="sm">${u?"Other promo $":"Promo/port-in $"}</span><input type="number" data-k="promo" value="${d.promo}"></div>
+${u?`<div class="row" style="margin:0 0 8px"><label class="sm"><input type="checkbox" data-k="ud" ${d.ud?"checked":""}> Upgrade discount $</label><input type="number" data-k="udAmt" value="${d.udAmt}"><label class="sm"><input type="checkbox" data-k="upp" ${d.upp?"checked":""}> Redeem $200 Upgrade Plus credit</label></div>`:""}
+<div class="row" style="margin:0"><label class="sm"><input type="checkbox" data-k="prot" ${d.prot?"checked":""}> Cricket Protect</label><span class="bdg" data-tag></span><label class="sm"><input type="checkbox" data-k="upj" ${d.upj?"checked":""}> Add Upgrade Plus</label><span class="bdg" data-up></span></div>`;
+d.tagEl=e.querySelector("[data-tag]");d.upEl=e.querySelector("[data-up]");
+e.querySelectorAll("input").forEach(x=>x.oninput=x.onchange=()=>{const k=x.dataset.k;d[k]=x.type==="checkbox"?x.checked:(+x.value||0);calc()});c.appendChild(e)});calc()}
+function calc(){const ex=+$("ex").value||0,nw=+$("nw").value||0,act=$("ch").value==="online"?0:(+$("actFee").value||0),uf=+$("upgFee").value||0,acc=Math.max(0,+$("acc").value||0),upM=+$("upM").value||0;
+const tr=taxRate();const tax=tr?tr.r/100:0;
+$("rate").textContent=tr?r3(tr.r)+"%":"—";$("rateNote").textContent=tr?tr.n:"";
+$("err").textContent="";if(!tr)$("err").textContent="Choose a state to add sales tax.";else if(tr.need)$("err").textContent="Pick a county for the exact local rate.";
+if(mode!=="new"&&ex<1)$("err").textContent="Enter at least 1 existing line.";
+if(mode==="add"&&ex+nw>9)$("err").textContent="Cricket allows up to 9 lines per account.";
+if(mode==="upg"&&nw>ex)$("err").textContent="Can't upgrade more phones than existing lines.";
+let dev=0,disc=0,ud=0,actT=0,upgT=0,prot=0,up=0;devs.forEach(d=>{const pa=protAmt(d);prot+=pa;const ua=d.upj?upM:0;up+=ua;
+if(d.tagEl){d.tagEl.textContent=(isT5(d)?"Tier 5":"Tier 1–4")+" · "+f(pa)+"/mo";d.tagEl.style.display=d.prot?"inline":"none"}
+if(d.upEl){d.upEl.textContent=f(upM)+"/mo";d.upEl.style.display=d.upj?"inline":"none"}
+if(mode==="upg")upgT+=uf;else actT+=act;if(mode!=="upg"&&d.byop)return;const p=d.price;let dd=Math.min(p,d.promo);let u=0;if(mode==="upg"){if(d.ud)u+=d.udAmt;if(d.upp)u+=200;u=Math.min(p-dd,u)}dev+=p;disc+=dd;ud+=u});
+const tx=(dev+acc+actT)*tax;const lines=mode==="new"?nw:mode==="add"?ex+nw:ex;const planMo=total(lines),old=mode==="new"?0:total(ex);const adds=prot+up;const mo=planMo+adds;
+const svc=mode==="new"?planMo+(lines?5:0)+adds:mode==="add"?planMo-old+adds:0;
+const today=dev+acc+actT+tx-disc-ud+upgT+svc;
+$("today").textContent=f(today);$("mo").textContent=f(mo);$("sav").textContent=mode==="upg"?f(ud):"—";
+const L=[["Phones (full retail)",dev]];if(acc)L.push(["Accessories",acc]);if(actT)L.push(["Activation fees",actT]);
+L.push(["Sales tax"+(tr?" ("+r3(tr.r)+"%)":"")+" on phones, accessories, activation",tx],["Promos/port-in",-disc]);
+if(mode==="upg")L.push(["Upgrade discounts",-ud],["Upgrade fees (no tax)",upgT]);
+if(mode==="new")L.push(["First month plan (no Auto Pay credit yet)",planMo+(lines?5:0)]);if(mode==="add")L.push(["Added service (est., may prorate)",planMo-old]);
+if(mode!=="upg"&&prot)L.push(["Cricket Protect first month",prot]);if(mode!=="upg"&&up)L.push(["Upgrade Plus first month",up]);
+let h=L.map(r=>`<div class="ln"><span class="sm">${r[0]}</span><span>${f(r[1])}</span></div>`).join("");
+h+=`<div class="ln" style="border-top:1px solid var(--border);margin-top:4px;padding-top:6px;font-weight:600"><span>Due today</span><span>${f(today)}</span></div>`;
+h+=`<div class="ln"><span class="sm">Monthly plan (Auto Pay)</span><span class="sm">${f(planMo)}</span></div>`;
+if(prot)h+=`<div class="ln"><span class="sm">Cricket Protect (these phones)</span><span class="sm">${f(prot)}</span></div>`;
+if(up)h+=`<div class="ln"><span class="sm">Upgrade Plus (these lines)</span><span class="sm">${f(up)}</span></div>`;
+if(mode!=="new")h+=`<div class="ln"><span class="sm">Monthly change</span><span class="sm">${f(old)} → ${f(mo)}</span></div>`;
+if(mode==="upg")h+=`<div class="ln"><span class="sm">Without upgrade discount</span><span class="sm">${f(today+ud)}</span></div>`;
+h+=`<div class="ln"><span class="sm">Per line / mo</span><span class="sm">${lines?f(mo/lines):"—"}</span></div>`;$("brk").innerHTML=h;save()}
+document.querySelectorAll("#mode button").forEach(b=>b.onclick=()=>{document.querySelectorAll("#mode button").forEach(x=>x.classList.remove("on"));b.classList.add("on");mode=b.dataset.m;
+$("exRow").style.display=mode==="new"?"none":"flex";$("nwLbl").textContent=mode==="upg"?"Phones to upgrade":mode==="add"?"Lines to add":"New lines";if(mode!=="new"&&+$("nw").value<1)$("nw").value=1;if(mode==="upg"&&+$("nw").value>+$("ex").value)$("nw").value=Math.max(1,+$("ex").value||1);syncDevs()});
+plan.onchange=()=>{drawTiers();calc()};$("st").onchange=fillCounty;$("co").onchange=fillCity;$("ci").onchange=()=>{layout();calc()};$("loc").onchange=()=>{layout();calc()};
+["ch","ex","actFee","upgFee","cust","p8","p12","pCut","acc","upM"].forEach(i=>$(i).oninput=$(i).onchange=calc);$("nw").oninput=syncDevs;
+const S=load();if(S.P)for(const k in S.P)if(P[k]&&Array.isArray(S.P[k])&&S.P[k].length===5)P[k]=S.P[k].map(x=>+x||0);["ch","actFee","upgFee","p8","p12","pCut","upM","loc","cust"].forEach(k=>{if(S[k]!=null)$(k).value=S[k]});
+$("st").value=S.st!=null?S.st:"Wisconsin";fillCounty();$("co").value=S.co!=null?S.co:"Dane";fillCity();if(S.ci!=null)$("ci").value=S.ci;
+$("exRow").style.display="none";drawTiers();layout();syncDevs();
+try{if("serviceWorker" in navigator&&/^https?:/.test(location.protocol))navigator.serviceWorker.register("sw.js").catch(()=>{})}catch(e){}
+</script>
+</body>
+</html>
