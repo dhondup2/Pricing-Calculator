@@ -37,7 +37,7 @@ select{max-width:100%}
 </style>
 </head>
 <body>
-<h1>Cricket price calculator</h1>
+<div class="row" style="justify-content:space-between;margin-bottom:14px"><h1 style="margin:0">Cricket price calculator</h1><button id="reset">New quote</button></div>
 <div class="row seg" id="mode"><button data-m="new" class="on">New account</button><button data-m="add">Add lines</button><button data-m="upg">Upgrade</button></div>
 <div class="row"><span class="lbl">Plan</span><select id="plan"></select><select id="ch"><option value="store">In store</option><option value="online">Online</option></select></div>
 <div class="row"><span class="lbl">Plan totals (1–5 lines, w/ Auto Pay)</span><span id="tiers"></span></div>
@@ -72,10 +72,10 @@ const WIC="Adams|Ashland|Barron|Bayfield|Brown|Buffalo|Burnett|Calumet|Chippewa|
 const pr=s=>s.split("|").map(x=>{const i=x.lastIndexOf(" ");return [x.slice(0,i),+x.slice(i+1)]});const IL=Object.fromEntries(pr(ILC));
 const wiCo=c=>c==="Milwaukee"?0.9:(c==="Waukesha"||c==="Winnebago")?0:0.5;
 let mode="new",devs=[];const $=i=>document.getElementById(i);
-const f=n=>"$"+(Math.round(n*100)/100).toLocaleString(undefined,{minimumFractionDigits:2,maximumFractionDigits:2});const r3=n=>Math.round(n*1000)/1000;
-const SAVE=["ch","actFee","upgFee","p8","p12","pCut","upM","st","co","ci","loc","cust"];
+const f=n=>{const v=Math.round(n*100)/100;return (v<0?"−$":"$")+Math.abs(v).toLocaleString(undefined,{minimumFractionDigits:2,maximumFractionDigits:2})};const r3=n=>Math.round(n*1000)/1000;
+const SAVE=["plan","ex","nw","acc","ch","actFee","upgFee","p8","p12","pCut","upM","st","co","ci","loc","cust"];
 function load(){try{return JSON.parse(localStorage.getItem("cricketCalc")||"{}")}catch(e){return {}}}
-function save(){try{const o={};SAVE.forEach(k=>o[k]=$(k).type==="checkbox"?$(k).checked:$(k).value);o.P=P;localStorage.setItem("cricketCalc",JSON.stringify(o))}catch(e){}}
+function save(){try{const o={};SAVE.forEach(k=>o[k]=$(k).type==="checkbox"?$(k).checked:$(k).value);o.P=P;o.mode=mode;o.devs=devs.map(({tagEl,upEl,...d})=>d);localStorage.setItem("cricketCalc",JSON.stringify(o))}catch(e){}}
 const plan=$("plan");Object.keys(P).forEach(k=>plan.add(new Option(k,k)));$("st").add(new Option("Choose state",""));Object.keys(T).forEach(k=>$("st").add(new Option(k,k)));
 const show=(id,v)=>$(id).style.display=v?"flex":"none";
 const isT5=d=>d.price>=(+$("pCut").value||0);
@@ -114,15 +114,15 @@ let dev=0,disc=0,ud=0,actT=0,upgT=0,prot=0,up=0;devs.forEach(d=>{const pa=protAm
 if(d.tagEl){d.tagEl.textContent=(isT5(d)?"Tier 5":"Tier 1–4")+" · "+f(pa)+"/mo";d.tagEl.style.display=d.prot?"inline":"none"}
 if(d.upEl){d.upEl.textContent=f(upM)+"/mo";d.upEl.style.display=d.upj?"inline":"none"}
 if(mode==="upg")upgT+=uf;else actT+=act;if(mode!=="upg"&&d.byop)return;const p=d.price;let dd=Math.min(p,d.promo);let u=0;if(mode==="upg"){if(d.ud)u+=d.udAmt;if(d.upp)u+=200;u=Math.min(p-dd,u)}dev+=p;disc+=dd;ud+=u});
-const tx=(dev+acc+actT)*tax;const lines=mode==="new"?nw:mode==="add"?ex+nw:ex;const planMo=total(lines),old=mode==="new"?0:total(ex);const adds=prot+up;const mo=planMo+adds;
-const svc=mode==="new"?planMo+(lines?5:0)+adds:mode==="add"?planMo-old+adds:0;
+const tx=Math.ceil(Math.round((dev+acc+actT+upgT)*100)*tax-1e-6)/100;const lines=mode==="new"?nw:mode==="add"?ex+nw:ex;const planMo=total(lines),old=mode==="new"?0:total(ex);const adds=prot+up;const mo=planMo+adds;
+const svc=mode==="new"?planMo+(lines?5:0)+adds:mode==="add"?planMo-old+adds:adds;
 const today=dev+acc+actT+tx-disc-ud+upgT+svc;
 $("today").textContent=f(today);$("mo").textContent=f(mo);$("sav").textContent=mode==="upg"?f(ud):"—";
 const L=[["Phones (full retail)",dev]];if(acc)L.push(["Accessories",acc]);if(actT)L.push(["Activation fees",actT]);
-L.push(["Sales tax"+(tr?" ("+r3(tr.r)+"%)":"")+" on phones, accessories, activation",tx],["Promos/port-in",-disc]);
-if(mode==="upg")L.push(["Upgrade discounts",-ud],["Upgrade fees (no tax)",upgT]);
+L.push(["Sales tax"+(tr?" ("+r3(tr.r)+"%)":"")+" on phones, accessories, "+(mode==="upg"?"upgrade":"activation")+" fees",tx],["Promos/port-in",-disc]);
+if(mode==="upg")L.push(["Upgrade discounts",-ud],["Upgrade fees",upgT]);
 if(mode==="new")L.push(["First month plan (no Auto Pay credit yet)",planMo+(lines?5:0)]);if(mode==="add")L.push(["Added service (est., may prorate)",planMo-old]);
-if(mode!=="upg"&&prot)L.push(["Cricket Protect first month",prot]);if(mode!=="upg"&&up)L.push(["Upgrade Plus first month",up]);
+if(prot)L.push(["Cricket Protect first month",prot]);if(up)L.push(["Upgrade Plus first month",up]);
 let h=L.map(r=>`<div class="ln"><span class="sm">${r[0]}</span><span>${f(r[1])}</span></div>`).join("");
 h+=`<div class="ln" style="border-top:1px solid var(--border);margin-top:4px;padding-top:6px;font-weight:600"><span>Due today</span><span>${f(today)}</span></div>`;
 h+=`<div class="ln"><span class="sm">Monthly plan (Auto Pay)</span><span class="sm">${f(planMo)}</span></div>`;
@@ -131,13 +131,15 @@ if(up)h+=`<div class="ln"><span class="sm">Upgrade Plus (these lines)</span><spa
 if(mode!=="new")h+=`<div class="ln"><span class="sm">Monthly change</span><span class="sm">${f(old)} → ${f(mo)}</span></div>`;
 if(mode==="upg")h+=`<div class="ln"><span class="sm">Without upgrade discount</span><span class="sm">${f(today+ud)}</span></div>`;
 h+=`<div class="ln"><span class="sm">Per line / mo</span><span class="sm">${lines?f(mo/lines):"—"}</span></div>`;$("brk").innerHTML=h;save()}
-document.querySelectorAll("#mode button").forEach(b=>b.onclick=()=>{document.querySelectorAll("#mode button").forEach(x=>x.classList.remove("on"));b.classList.add("on");mode=b.dataset.m;
-$("exRow").style.display=mode==="new"?"none":"flex";$("nwLbl").textContent=mode==="upg"?"Phones to upgrade":mode==="add"?"Lines to add":"New lines";if(mode!=="new"&&+$("nw").value<1)$("nw").value=1;if(mode==="upg"&&+$("nw").value>+$("ex").value)$("nw").value=Math.max(1,+$("ex").value||1);syncDevs()});
+function setMode(m){document.querySelectorAll("#mode button").forEach(x=>x.classList.toggle("on",x.dataset.m===m));mode=m;
+$("exRow").style.display=mode==="new"?"none":"flex";$("nwLbl").textContent=mode==="upg"?"Phones to upgrade":mode==="add"?"Lines to add":"New lines";if(mode!=="new"&&+$("nw").value<1)$("nw").value=1;if(mode==="upg"&&+$("nw").value>+$("ex").value)$("nw").value=Math.max(1,+$("ex").value||1);syncDevs()}
+document.querySelectorAll("#mode button").forEach(b=>b.onclick=()=>setMode(b.dataset.m));
+$("reset").onclick=()=>{devs=[];$("ex").value=1;$("nw").value=2;$("acc").value=0;setMode("new")};
 plan.onchange=()=>{drawTiers();calc()};$("st").onchange=fillCounty;$("co").onchange=fillCity;$("ci").onchange=()=>{layout();calc()};$("loc").onchange=()=>{layout();calc()};
 ["ch","ex","actFee","upgFee","cust","p8","p12","pCut","acc","upM"].forEach(i=>$(i).oninput=$(i).onchange=calc);$("nw").oninput=syncDevs;
-const S=load();if(S.P)for(const k in S.P)if(P[k]&&Array.isArray(S.P[k])&&S.P[k].length===5)P[k]=S.P[k].map(x=>+x||0);["ch","actFee","upgFee","p8","p12","pCut","upM","loc","cust"].forEach(k=>{if(S[k]!=null)$(k).value=S[k]});
+const S=load();if(S.plan&&P[S.plan])plan.value=S.plan;["ex","nw","acc"].forEach(k=>{if(S[k]!=null)$(k).value=S[k]});if(Array.isArray(S.devs))devs=S.devs.filter(d=>d&&typeof d==="object").map(d=>({price:+d.price||0,byop:!!d.byop,promo:+d.promo||0,ud:d.ud!==false,udAmt:+d.udAmt||0,upp:!!d.upp,prot:!!d.prot,upj:!!d.upj}));if(S.P)for(const k in S.P)if(P[k]&&Array.isArray(S.P[k])&&S.P[k].length===5)P[k]=S.P[k].map(x=>+x||0);["ch","actFee","upgFee","p8","p12","pCut","upM","loc","cust"].forEach(k=>{if(S[k]!=null)$(k).value=S[k]});
 $("st").value=S.st!=null?S.st:"Wisconsin";fillCounty();$("co").value=S.co!=null?S.co:"Dane";fillCity();if(S.ci!=null)$("ci").value=S.ci;
-$("exRow").style.display="none";drawTiers();layout();syncDevs();
+drawTiers();layout();setMode(["new","add","upg"].includes(S.mode)?S.mode:"new");
 try{if("serviceWorker" in navigator&&/^https?:/.test(location.protocol))navigator.serviceWorker.register("sw.js").catch(()=>{})}catch(e){}
 </script>
 </body>
